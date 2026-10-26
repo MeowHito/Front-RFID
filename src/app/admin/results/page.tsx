@@ -143,7 +143,7 @@ function toDatetimeLocalValue(iso?: string): string {
     const d = new Date(iso);
     if (isNaN(d.getTime())) return '';
     const pad2 = (n: number) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
 }
 
 function compareString(a?: string, b?: string): number {
@@ -1586,6 +1586,7 @@ export default function ResultsPage() {
                                                         </span>
                                                         <input
                                                             type="datetime-local"
+                                                            step="1"
                                                             value={currentValue}
                                                             onChange={e => setEditTimingChanges(prev => ({ ...prev, [cp.name]: e.target.value }))}
                                                             style={{ flex: 1, padding: '6px 10px', borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff', color: '#0f172a', fontSize: 12, fontFamily: 'monospace', boxSizing: 'border-box' }}
