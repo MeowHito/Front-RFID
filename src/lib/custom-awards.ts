@@ -90,7 +90,8 @@ export const PERSONAL_FIELDS: PersonalFieldDef[] = [...ATHLETE_FIELDS, ...RESULT
  *  even when the award has them ticked. */
 export const PRIVATE_PERSONAL_FIELDS = new Set(['phone', 'birthDate']);
 
-/** Is the AWARDS column on in /admin/display? (It is never on by default.) This is
+/** Is the AWARDS column on in /admin/display? (New campaigns are created with it on;
+ *  older campaigns with nothing saved have it off.) This is
  *  what publishes the trophy awards: the "Result" menu on /event and their result pages. */
 export function isAwardsColumnOn(displayColumns: unknown): boolean {
     return Array.isArray(displayColumns) && displayColumns.includes('awards');

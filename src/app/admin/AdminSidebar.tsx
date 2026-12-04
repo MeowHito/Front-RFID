@@ -23,6 +23,8 @@ interface MenuSection {
     header: string;
     headerEn: string;
     items: MenuItem[];
+    /** Start collapsed until the user opens it (e.g. rarely-used menus). */
+    defaultCollapsed?: boolean;
 }
 
 const menuSections: MenuSection[] = [
@@ -96,11 +98,7 @@ const menuSections: MenuSection[] = [
             { href: '/admin/results', label: 'ผลการแข่งขัน', labelEn: 'Results', icon: 'trophy', iconColor: '#f39c12' },
             { href: '/admin/general-chart', label: 'กราฟสถิติ', labelEn: 'General Chart', icon: 'bar-chart', iconColor: '#0ea5e9' },
             { href: '/admin/display', label: 'การแสดงผล', labelEn: 'Display Settings', icon: 'desktop' },
-            { href: '/admin/age-group-ranking', label: 'อันดับกลุ่มอายุ', labelEn: 'Age Group Ranking', icon: 'ranking-star' },
-            { href: '/admin/top-overall', label: 'Top Runners', labelEn: 'Top Runners', icon: 'trophy', iconColor: '#ee6b6e' },
-            { href: '/admin/best-of-province', label: 'Best of จังหวัด', labelEn: 'Best of Province', icon: 'pin-star', iconColor: '#0d9488' },
             { href: '/admin/award-builder', label: 'สร้างรายการรางวัล', labelEn: 'Award Builder', icon: 'ranking-star', iconColor: '#b91c1c' },
-            { href: '/admin/target-time-ranking', label: 'อันดับเวลาตามเป้าหมาย', labelEn: 'Target Time Ranking', icon: 'stopwatch' },
             { href: '/admin/certificates', label: 'ใบประกาศ', labelEn: 'Certificates', icon: 'print' },
             { href: '/admin/eslip', label: 'E-Slip', labelEn: 'E-Slip', icon: 'id-card' },
             { href: '/admin/eslip-scan', label: 'สแกน E-Slip (จอ)', labelEn: 'E-Slip Scan Display', icon: 'qrcode', iconColor: '#16a34a' },
@@ -116,6 +114,19 @@ const menuSections: MenuSection[] = [
             { href: '/admin/users', label: 'จัดการผู้ใช้งาน', labelEn: 'Manage Users', icon: 'users' },
             { href: '/admin/edit-history', label: 'ประวัติการแก้ไขข้อมูล', labelEn: 'Edit History', icon: 'history', iconColor: '#dc2626' },
             { href: '/admin/settings', label: 'ตั้งค่าระบบ', labelEn: 'System Settings', icon: 'gear' },
+        ]
+    },
+    {
+        // Older award/ranking pages — superseded by "สร้างรายการรางวัล" (Award Builder)
+        // but kept reachable. Starts collapsed so it doesn't clutter the sidebar.
+        header: 'เมนูอื่นๆ (ใช้ไม่บ่อย)',
+        headerEn: 'MORE TOOLS (RARELY USED)',
+        defaultCollapsed: true,
+        items: [
+            { href: '/admin/age-group-ranking', label: 'อันดับกลุ่มอายุ', labelEn: 'Age Group Ranking', icon: 'ranking-star' },
+            { href: '/admin/top-overall', label: 'Top Runners', labelEn: 'Top Runners', icon: 'trophy', iconColor: '#ee6b6e' },
+            { href: '/admin/best-of-province', label: 'Best of จังหวัด', labelEn: 'Best of Province', icon: 'pin-star', iconColor: '#0d9488' },
+            { href: '/admin/target-time-ranking', label: 'อันดับเวลาตามเป้าหมาย', labelEn: 'Target Time Ranking', icon: 'stopwatch' },
         ]
     },
 ];
@@ -202,7 +213,8 @@ export default function AdminSidebar() {
 
     const toggleSection = (key: string) => {
         setCollapsed(prev => {
-            const next = { ...prev, [key]: !prev[key] };
+            const current = prev[key] ?? !!sections.find(sec => sec.header === key)?.defaultCollapsed;
+            const next = { ...prev, [key]: !current };
             try { window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, JSON.stringify(next)); } catch { /* ignore */ }
             return next;
         });
@@ -247,7 +259,7 @@ export default function AdminSidebar() {
         >
             <ul className="sidebar-menu">
                 {sections.map((section, sIdx) => {
-                    const isSectionOpen = section.header === activeSectionKey || !collapsed[section.header];
+                    const isSectionOpen = section.header === activeSectionKey || !(collapsed[section.header] ?? section.defaultCollapsed);
                     return (
                     <div key={sIdx} className="sidebar-section">
                         <button

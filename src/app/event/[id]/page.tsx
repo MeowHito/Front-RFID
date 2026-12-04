@@ -276,7 +276,8 @@ const COL_DEFS: ColDef[] = [
 const TOGGLEABLE_KEYS = COL_DEFS.filter(c => !c.fixed).map(c => c.key);
 const MARATHON_PUBLIC_DEFAULT_KEYS = ['genRank', 'catRank', 'award', 'sex', 'gunTime', 'netTime', 'distFromStart', 'nextStation'];
 // Columns a viewer without login may see (when /admin/display has them on). "awards"
-// is public too but not on by default — it only has data once an award has its trophy on.
+// is public too. Campaigns created since 2026-12 are saved with "awards" instead of
+// "award"; this fallback only applies to older campaigns that never saved columns.
 const MARATHON_PUBLIC_KEYS = [...MARATHON_PUBLIC_DEFAULT_KEYS, 'awards'];
 // Default visible toggleable columns (only columns that typically have data from RaceTiger)
 const DEFAULT_VISIBLE_KEYS = MARATHON_PUBLIC_DEFAULT_KEYS;

@@ -59,11 +59,18 @@ const LAB_TOGGLEABLE = LAB_COLUMNS.filter(c => !c.fixed).map(c => c.key);
 const MARATHON_PUBLIC_DEFAULT_KEYS = ['genRank', 'catRank', 'award', 'sex', 'gunTime', 'netTime', 'distFromStart'];
 // Columns a viewer without login can see when switched on — the defaults plus "awards",
 // which starts off (it only has data once an award has its trophy on in Award Builder).
-const MARATHON_PUBLIC_KEYS = [...MARATHON_PUBLIC_DEFAULT_KEYS.slice(0, 3), 'awards', ...MARATHON_PUBLIC_DEFAULT_KEYS.slice(3)];
+// Old campaigns with nothing saved still fall back to the defaults above ("award");
+// new campaigns are created with "awards" saved instead (backend campaigns.service).
+// "awards" is listed before "award" since it is now the default one.
+const MARATHON_PUBLIC_KEYS = [...MARATHON_PUBLIC_DEFAULT_KEYS.slice(0, 2), 'awards', ...MARATHON_PUBLIC_DEFAULT_KEYS.slice(2)];
+// Admin-only chip labels — the /event column header itself stays plain "Award".
+const ADMIN_CHIP_LABELS: Record<string, { th: string; en: string }> = {
+    award: { th: 'Award (แบบเก่า)', en: 'Award (old)' },
+};
 // What each award column shows — under the public column chips.
 const AWARD_COLUMN_HINTS: Record<string, { th: string; en: string }> = {
-    award: { th: 'Award = รางวัลแบบเดิม (ตั้งค่าที่ Top Runners / อันดับกลุ่มอายุ) เช่น OVERALL THA 1, Age Group 1, TOP 1', en: 'Award = the original awards (Top Runners / age-group ranking settings), e.g. OVERALL THA 1, Age Group 1, TOP 1' },
-    awards: { th: 'Awards = รางวัลจากหน้า "สร้างรายการรางวัล" ที่กดรูปถ้วย 🏆 ไว้ เช่น Overall Result 1, TOP 100 3', en: 'Awards = awards from the Award Builder with the trophy 🏆 on, e.g. Overall Result 1, TOP 100 3' },
+    award: { th: 'Award (แบบเก่า) = รางวัลแบบเดิม (ตั้งค่าที่ Top Runners / อันดับกลุ่มอายุ) เช่น OVERALL THA 1, Age Group 1, TOP 1', en: 'Award (old) = the original awards (Top Runners / age-group ranking settings), e.g. OVERALL THA 1, Age Group 1, TOP 1' },
+    awards: { th: 'Awards (ค่าเริ่มต้น) = รางวัลจากหน้า "สร้างรายการรางวัล" ที่กดรูปถ้วย 🏆 ไว้ เช่น Overall Result 1, TOP 100 3', en: 'Awards (default) = awards from the Award Builder with the trophy 🏆 on, e.g. Overall Result 1, TOP 100 3' },
 };
 
 type DisplayMode = 'marathon' | 'lab';
@@ -435,7 +442,7 @@ export default function DisplaySettingsPage() {
                                             minWidth: 16, textAlign: 'center', fontSize: 10, fontWeight: 800,
                                             color: '#64748b', background: '#fff', borderRadius: 4, padding: '0 3px',
                                         }}>{idx + 1}</span>
-                                        {language === 'th' ? col.thLabelTh : col.thLabel}
+                                        {ADMIN_CHIP_LABELS[key] ? (language === 'th' ? ADMIN_CHIP_LABELS[key].th : ADMIN_CHIP_LABELS[key].en) : (language === 'th' ? col.thLabelTh : col.thLabel)}
                                         <span style={{ display: 'inline-flex', gap: 2, marginLeft: 2 }}>
                                             {([-1, 1] as const).map(dir => (
                                                 <button
@@ -628,7 +635,9 @@ export default function DisplaySettingsPage() {
                                             <span style={{ width: 16, height: 16, borderRadius: 999, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: isOn ? '#22c55e' : '#e2e8f0', color: isOn ? '#fff' : '#64748b', fontSize: 10, fontWeight: 800 }}>
                                                 {isOn ? '✓' : '+'}
                                             </span>
-                                            {language === 'th' ? col.thLabelTh : col.thLabel}
+                                            {ADMIN_CHIP_LABELS[key]
+                                                ? (language === 'th' ? ADMIN_CHIP_LABELS[key].th : ADMIN_CHIP_LABELS[key].en)
+                                                : (language === 'th' ? col.thLabelTh : col.thLabel)}
                                         </button>
                                     );
                                 })}
@@ -637,7 +646,7 @@ export default function DisplaySettingsPage() {
                                 <div style={{ fontWeight: 800, marginBottom: 2 }}>
                                     {language === 'th' ? 'คอลัมน์รางวัล — เลือกแบบที่จะให้ผู้ชมเห็น (เปิดแบบเดียวหรือทั้งสองแบบก็ได้)' : 'Award columns — pick which one viewers see (one or both)'}
                                 </div>
-                                {(['award', 'awards'] as const).map(k => (
+                                {(['awards', 'award'] as const).map(k => (
                                     <div key={k}>
                                         <strong>{selectedCols.includes(k) ? '✓' : '○'}</strong> {language === 'th' ? AWARD_COLUMN_HINTS[k].th : AWARD_COLUMN_HINTS[k].en}
                                     </div>
