@@ -424,7 +424,7 @@ export default function RouteMappingPage() {
     const loadCheckpoints = useCallback(async (campaignId: string) => {
         setLoadingCps(true);
         try {
-            const res = await fetch(`/api/checkpoints/campaign/${campaignId}`, { cache: 'no-store' });
+            const res = await fetch(`/api/checkpoints/campaign/${campaignId}`, { cache: 'no-store', headers: authHeaders() });
             const json = await res.json();
             const list: Checkpoint[] = Array.isArray(json) ? json : [];
             list.sort((a, b) => a.orderNum - b.orderNum);
@@ -657,7 +657,7 @@ export default function RouteMappingPage() {
         // Reload checkpoints from backend after save
         if (campaign?._id) {
             try {
-                const res = await fetch(`/api/checkpoints/campaign/${campaign._id}`, { cache: 'no-store' });
+                const res = await fetch(`/api/checkpoints/campaign/${campaign._id}`, { cache: 'no-store', headers: authHeaders() });
                 const json = await res.json();
                 const list: Checkpoint[] = Array.isArray(json) ? json : [];
                 list.sort((a, b) => a.orderNum - b.orderNum);
@@ -791,7 +791,7 @@ export default function RouteMappingPage() {
         // Reload checkpoints from backend to get fresh data
         if (campaign?._id) {
             try {
-                const res = await fetch(`/api/checkpoints/campaign/${campaign._id}`, { cache: 'no-store' });
+                const res = await fetch(`/api/checkpoints/campaign/${campaign._id}`, { cache: 'no-store', headers: authHeaders() });
                 const json = await res.json();
                 const list: Checkpoint[] = Array.isArray(json) ? json : [];
                 list.sort((a, b) => a.orderNum - b.orderNum);
@@ -1647,7 +1647,8 @@ export default function RouteMappingPage() {
                                             // surface the legacy cutoffTime so existing data is editable. As soon as
                                             // a user sets a per-distance value, the legacy field is ignored.
                                             const hasAnyPerCategoryCutoff = !!cp.cutoffTimes && Object.values(cp.cutoffTimes).some(v => !!v && v !== '-');
-                                            const effectiveCutoff = cutoffForCategory || (hasAnyPerCategoryCutoff ? '' : (cp.cutoffTime || ''));
+                                            const legacyCutoff = cp.cutoffTime && cp.cutoffTime !== '-' ? cp.cutoffTime : '';
+                                            const effectiveCutoff = cutoffForCategory || (hasAnyPerCategoryCutoff ? '' : legacyCutoff);
                                             const hasCutoff = effectiveCutoff && effectiveCutoff !== '-' && effectiveCutoff !== '';
                                             const kmForCategory = selectedCategory
                                                 ? cp.kmCumulativeByDistance?.[selectedCategory]
@@ -1810,13 +1811,26 @@ export default function RouteMappingPage() {
                                                                 anchorRect={cutoffPickerAnchor}
                                                                 onChange={val => {
                                                                     if (!selectedCategory) return;
-                                                                    const nextMap = { ...(cp.cutoffTimes || {}) };
+                                                                    // The legacy shared cutoffTime counts for every distance only
+                                                                    // while the per-distance map is empty. Hand it over to each
+                                                                    // distance on the first per-distance edit, then drop it — else
+                                                                    // setting 5K silently removed it from 10K, and clearing the only
+                                                                    // per-distance value brought the old one straight back.
+                                                                    const nextMap = hasAnyPerCategoryCutoff
+                                                                        ? { ...(cp.cutoffTimes || {}) }
+                                                                        : Object.fromEntries(
+                                                                            legacyCutoff
+                                                                                ? [...new Set([...distancesUsing(cp), selectedCategory])].map(name => [name, legacyCutoff])
+                                                                                : []
+                                                                        ) as Record<string, string>;
                                                                     if (val) {
                                                                         nextMap[selectedCategory] = val;
                                                                     } else {
                                                                         delete nextMap[selectedCategory];
                                                                     }
-                                                                    updateCheckpoint(cp._id, { cutoffTimes: nextMap });
+                                                                    updateCheckpoint(cp._id, legacyCutoff
+                                                                        ? { cutoffTimes: nextMap, cutoffTime: '' }
+                                                                        : { cutoffTimes: nextMap });
                                                                 }}
                                                                 onClose={() => setCutoffPickerCpId(null)}
                                                             />

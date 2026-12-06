@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
@@ -89,6 +89,9 @@ interface RaceCategory {
     /** `false` = this distance has no age groups at all (admin/categories switch). */
     ageGroupEnabled?: boolean;
 }
+
+/** How long a status/time edit saved here overrides the (cached) runners feed. */
+const PENDING_EDIT_TTL_MS = 45_000;
 
 interface Runner {
     _id: string;
@@ -496,6 +499,34 @@ export default function EventLivePage() {
     const [editSaving, setEditSaving] = useState(false);
     const [editSaveError, setEditSaveError] = useState<string | null>(null);
 
+    // Status / time edits saved from this page, keyed by runner id. The write lands in
+    // Mongo at once, but the polled runners feed is cached upstream (Next proxy 5s +
+    // backend public-api 8s + nginx, each per worker), so a poll can still hand back the
+    // pre-edit row and the table snaps back for a few seconds. Every incoming list gets
+    // these laid over it until they expire — kept the whole window rather than dropped on
+    // the first matching poll, because the next poll may hit another, staler worker.
+    const pendingEditsRef = useRef<Map<string, { patch: Partial<Runner>; until: number }>>(new Map());
+    const rememberRunnerEdit = useCallback((id: string, patch: Partial<Runner>) => {
+        const now = Date.now();
+        const prev = pendingEditsRef.current.get(id);
+        pendingEditsRef.current.set(id, {
+            patch: { ...(prev && prev.until > now ? prev.patch : {}), ...patch },
+            until: now + PENDING_EDIT_TTL_MS,
+        });
+    }, []);
+    const applyPendingEdits = useCallback((list: Runner[]): Runner[] => {
+        const pending = pendingEditsRef.current;
+        if (pending.size === 0) return list;
+        const now = Date.now();
+        for (const [id, entry] of pending) if (entry.until <= now) pending.delete(id);
+        if (pending.size === 0) return list;
+        return list.map(r => {
+            const entry = pending.get(r._id);
+            // Re-derived like every other feed row (a raw not_started with times → in_progress).
+            return entry ? deriveEffectiveStatus({ ...r, ...entry.patch }) : r;
+        });
+    }, []);
+
     // "Back at the finish" ticks made from the table, keyed by runner id. The runners
     // feed is cached a few seconds upstream, so the toggle has to answer from local
     // state or the icon appears to snap back right after it is clicked.
@@ -785,14 +816,14 @@ export default function EventLivePage() {
                     const list = (runnersData?.data?.data as Runner[]) || (runnersData?.data as Runner[]) || (Array.isArray(runnersData) ? runnersData : []);
                     if (Array.isArray(list) && list.length > 0) {
                         const mapped = list.map(deriveEffectiveStatus).filter(r => !isPlaceholderRunner(r));
-                        setRunners(mapped);
+                        setRunners(applyPendingEdits(mapped));
                         setLastUpdated(new Date());
                     }
                 }
             } catch { /* silently retry next interval */ }
         }, 10_000);
         return () => clearInterval(refreshInterval);
-    }, [campaign?._id, isRaceFinished]);
+    }, [campaign?._id, isRaceFinished, applyPendingEdits]);
 
     // Which distances have a GPX course line. `meta=true` leaves out the coords,
     // so this stays cheap — the full track is only pulled when the popup opens.
@@ -835,7 +866,7 @@ export default function EventLivePage() {
                 const list = (runnersData?.data?.data as Runner[]) || (runnersData?.data as Runner[]) || (Array.isArray(runnersData) ? runnersData : []);
                 // Unused RaceTiger spare chips ("Temp18", "Temp7_17") — see lib/placeholder-runners.
                 const runnerList = (Array.isArray(list) ? list : []).map(deriveEffectiveStatus).filter(r => !isPlaceholderRunner(r));
-                setRunners(runnerList);
+                setRunners(applyPendingEdits(runnerList));
 
                 // Fetch checkpoint mappings per event for distance-based progress
                 const uniqueEventIds = Array.from(new Set(runnerList.map(r => r.eventId).filter(Boolean))) as string[];
@@ -1961,6 +1992,9 @@ export default function EventLivePage() {
                 }
                 throw new Error(message);
             }
+            // The saved doc, not the form, is what the table should show: the backend may
+            // promote Racing → Finish (has a FINISH record) or drop a leftover "Auto DQ" note.
+            const saved = await res.json().catch(() => null) as Partial<Runner> | null;
 
             // Save gun/net time edits if changed
             const gunMs = parseTimeStrToMs(editGunTime);
@@ -1971,6 +2005,7 @@ export default function EventLivePage() {
             const chipChanged = chipMs !== null && chipMs !== originalChipMs;
             const gunCleared = editGunTime.trim() === '' && originalGunMs > 0;
             const chipCleared = editChipTime.trim() === '' && originalChipMs > 0;
+            let timeSaved = true;
             if (gunChanged || chipChanged || gunCleared || chipCleared) {
                 const updateData: Record<string, unknown> = {};
                 if (gunChanged) {
@@ -1988,31 +2023,34 @@ export default function EventLivePage() {
                     updateData.netTimeStr = '';
                 }
                 try {
-                    await fetch(`/api/runners/${editingRunner._id}`, {
+                    const timeRes = await fetch(`/api/runners/${editingRunner._id}`, {
                         method: 'PUT',
                         headers: authHeaders(),
                         body: JSON.stringify(updateData),
                     });
-                } catch { /* non-fatal */ }
+                    timeSaved = timeRes.ok;
+                } catch { timeSaved = false; /* non-fatal */ }
             }
 
             const updatedGun = gunChanged ? gunMs! : (gunCleared ? 0 : originalGunMs);
             const updatedChip = chipChanged ? chipMs! : (chipCleared ? 0 : originalChipMs);
-            setRunners(prev => prev.map(r =>
-                r._id === editingRunner._id
-                    ? {
-                        ...r,
-                        status: editStatus,
-                        statusCheckpoint: editCheckpoint,
-                        statusNote: editNote,
-                        statusChangedAt: new Date().toISOString(),
-                        gunTime: updatedGun,
-                        netTime: updatedChip,
-                        gunTimeStr: gunChanged ? editGunTime.trim() : (gunCleared ? '' : r.gunTimeStr),
-                        netTimeStr: chipChanged ? editChipTime.trim() : (chipCleared ? '' : r.netTimeStr),
-                    }
-                    : r
-            ));
+            const patch: Partial<Runner> = {
+                status: saved?.status || editStatus,
+                statusCheckpoint: saved ? (saved.statusCheckpoint ?? '') : editCheckpoint,
+                statusNote: saved ? (saved.statusNote ?? '') : editNote,
+                statusChangedAt: new Date().toISOString(),
+            };
+            // A failed time PUT must not be pinned over the feed for the next 45s.
+            if (timeSaved && (gunChanged || gunCleared)) {
+                patch.gunTime = updatedGun;
+                patch.gunTimeStr = gunChanged ? editGunTime.trim() : '';
+            }
+            if (timeSaved && (chipChanged || chipCleared)) {
+                patch.netTime = updatedChip;
+                patch.netTimeStr = chipChanged ? editChipTime.trim() : '';
+            }
+            rememberRunnerEdit(editingRunner._id, patch);
+            setRunners(prev => prev.map(r => (r._id === editingRunner._id ? { ...r, ...patch } : r)));
             setEditingRunner(null);
         } catch (err: unknown) {
             setEditSaveError(err instanceof Error ? err.message : (language === 'th' ? 'บันทึกข้อมูลไม่สำเร็จ' : 'Failed to save runner status'));
@@ -2127,7 +2165,7 @@ export default function EventLivePage() {
                 }
                 if (Object.keys(data).length > 0) timeUpdates.push({ id, data });
             }
-            await Promise.all(timeUpdates.map(u =>
+            const timeResults = await Promise.all(timeUpdates.map(u =>
                 fetch(`/api/runners/${u.id}`, {
                     method: 'PUT',
                     headers: authHeaders(),
@@ -2137,18 +2175,35 @@ export default function EventLivePage() {
 
             const statusCount = manualSelectedIds.size;
             const timeCount = timeUpdates.length;
+            const changedAt = new Date().toISOString();
+            const patches = new Map<string, Partial<Runner>>();
+            for (const id of manualSelectedIds) {
+                patches.set(id, { status: manualStatus, statusCheckpoint: manualCheckpoint, statusNote: manualNote, statusChangedAt: changedAt });
+            }
+            // bulk-status returns counts only, and may promote Racing → Finish for anyone with a
+            // FINISH record — so a Racing pick is shown at once but not pinned over the feed.
+            const pinStatus = manualStatus !== 'in_progress';
+            timeUpdates.forEach((u, i) => {
+                // A time PUT that failed must not be pinned over the feed.
+                if (!timeResults[i]?.ok) return;
+                const p: Partial<Runner> = { ...(patches.get(u.id) || {}) };
+                if (u.data.gunTime !== undefined) p.gunTime = u.data.gunTime as number;
+                if (u.data.gunTimeStr !== undefined) p.gunTimeStr = u.data.gunTimeStr as string;
+                if (u.data.netTime !== undefined) p.netTime = u.data.netTime as number;
+                if (u.data.netTimeStr !== undefined) p.netTimeStr = u.data.netTimeStr as string;
+                patches.set(u.id, p);
+            });
+            for (const [id, p] of patches) {
+                if (pinStatus || !manualSelectedIds.has(id)) { rememberRunnerEdit(id, p); continue; }
+                const timeOnly: Partial<Runner> = {};
+                for (const k of ['gunTime', 'gunTimeStr', 'netTime', 'netTimeStr'] as const) {
+                    if (p[k] !== undefined) (timeOnly as Record<string, unknown>)[k] = p[k];
+                }
+                if (Object.keys(timeOnly).length > 0) rememberRunnerEdit(id, timeOnly);
+            }
             setRunners(prev => prev.map(r => {
-                const statusChange = manualSelectedIds.has(r._id);
-                const t = timeUpdates.find(u => u.id === r._id);
-                if (!statusChange && !t) return r;
-                return {
-                    ...r,
-                    ...(statusChange ? { status: manualStatus, statusCheckpoint: manualCheckpoint, statusNote: manualNote, statusChangedAt: new Date().toISOString() } : {}),
-                    ...(t?.data.gunTime !== undefined ? { gunTime: t.data.gunTime as number } : {}),
-                    ...(t?.data.gunTimeStr !== undefined ? { gunTimeStr: t.data.gunTimeStr as string } : {}),
-                    ...(t?.data.netTime !== undefined ? { netTime: t.data.netTime as number } : {}),
-                    ...(t?.data.netTimeStr !== undefined ? { netTimeStr: t.data.netTimeStr as string } : {}),
-                };
+                const p = patches.get(r._id);
+                return p ? { ...r, ...p } : r;
             }));
             setManualSelectedIds(new Set());
             setManualShowSelectedOnly(false);
@@ -2208,6 +2263,7 @@ export default function EventLivePage() {
                 }
             }
             // Update local runner state immediately (status back to in_progress)
+            rememberRunnerEdit(editingRunner._id, { status: 'in_progress' });
             setRunners(prev => prev.map(r =>
                 r._id === editingRunner._id ? { ...r, status: 'in_progress' } : r
             ));
@@ -3805,6 +3861,16 @@ export default function EventLivePage() {
                                                                 const gunTimeStr = hasGun ? fresh.gunTimeStr : editingRunner.gunTimeStr;
                                                                 const netTimeStr = hasNet ? fresh.netTimeStr : editingRunner.netTimeStr;
                                                                 setEditingRunner(prev => (prev ? { ...prev, ...fresh, gunTime, netTime, gunTimeStr, netTimeStr } : prev));
+                                                                // The table row would otherwise wait for the cached feed to catch up.
+                                                                const rowPatch: Partial<Runner> = {
+                                                                    status: fresh.status,
+                                                                    statusCheckpoint: fresh.statusCheckpoint,
+                                                                    statusNote: fresh.statusNote,
+                                                                    ...(hasGun ? { gunTime, gunTimeStr } : {}),
+                                                                    ...(hasNet ? { netTime, netTimeStr } : {}),
+                                                                };
+                                                                rememberRunnerEdit(fresh._id, rowPatch);
+                                                                setRunners(list => list.map(r => (r._id === fresh._id ? deriveEffectiveStatus({ ...r, ...rowPatch }) : r)));
                                                                 setEditGunTime(msToHHMMSS(gunTime) || gunTimeStr || '');
                                                                 setEditChipTime(msToHHMMSS(netTime) || netTimeStr || '');
                                                             }

@@ -118,7 +118,7 @@ export default function ManageCheckpointsPage() {
         if (!selectedCampaignId) return;
         setLoadingCheckpoints(true);
         setDirtyIds(new Set());
-        fetch(`/api/checkpoints/campaign/${selectedCampaignId}`, { cache: 'no-store' })
+        fetch(`/api/checkpoints/campaign/${selectedCampaignId}`, { cache: 'no-store', headers: authHeaders() })
             .then(res => res.json())
             .then(json => {
                 const list = Array.isArray(json) ? json : [];
@@ -357,7 +357,7 @@ export default function ManageCheckpointsPage() {
         if (selectedCampaignId) {
             setLoadingCheckpoints(true);
             try {
-                const res = await fetch(`/api/checkpoints/campaign/${selectedCampaignId}`, { cache: 'no-store' });
+                const res = await fetch(`/api/checkpoints/campaign/${selectedCampaignId}`, { cache: 'no-store', headers: authHeaders() });
                 const json = await res.json();
                 const list = Array.isArray(json) ? json : [];
                 list.sort((a: Checkpoint, b: Checkpoint) => a.orderNum - b.orderNum);
