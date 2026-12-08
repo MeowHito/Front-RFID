@@ -2,6 +2,9 @@
 
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useParams } from 'next/navigation';
+import Image from 'next/image';
+import Link from 'next/link';
+import { CalendarDaysIcon, MapPinIcon } from '@heroicons/react/24/outline';
 import { useLanguage } from '@/lib/language-context';
 
 interface Applicant {
@@ -236,15 +239,31 @@ export default function ApplicantStatusPage() {
     return (
         <div style={{ minHeight: '100vh', background: COLORS.surface, fontFamily: "'Inter','Hanken Grotesk',sans-serif" }}>
             {/* Header */}
-            <header style={{
+            {/* Header — ACTION logo + page title. On phones the title (also shown in
+                the hero's eyebrow) gives way so the logo and TH/EN switch fit one row. */}
+            <style>{`
+                .aps-header { height: 64px; padding: 0 20px; }
+                .aps-logo { height: 30px; width: auto; display: block; }
+                @media (max-width: 640px) {
+                    .aps-header { height: 56px; padding: 0 14px; }
+                    .aps-logo { height: 24px; }
+                    .aps-header-title { font-size: 15px !important; }
+                }
+                @media (max-width: 400px) {
+                    .aps-header-divider, .aps-header-title { display: none !important; }
+                }
+            `}</style>
+            <header className="aps-header" style={{
                 position: 'sticky', top: 0, zIndex: 50, background: '#fff',
-                borderBottom: `1px solid ${COLORS.border}`, height: 64,
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                padding: '0 20px',
+                borderBottom: `1px solid ${COLORS.border}`,
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
             }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-                    <div style={{ width: 40, height: 40, flexShrink: 0, borderRadius: 12, background: 'rgba(0,63,177,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22 }}>🏃</div>
-                    <h1 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: COLORS.primary, letterSpacing: '-0.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
+                    <Link href="/" aria-label="ACTION" style={{ display: 'flex', flexShrink: 0 }}>
+                        <Image src="/logo-black.png" alt="ACTION" width={8087} height={2170} priority className="aps-logo" />
+                    </Link>
+                    <span aria-hidden className="aps-header-divider" style={{ width: 1, height: 24, background: COLORS.border, flexShrink: 0 }} />
+                    <h1 className="aps-header-title" style={{ margin: 0, fontSize: 17, fontWeight: 700, color: COLORS.textMuted, letterSpacing: '-0.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
                         {L.title}
                     </h1>
                 </div>
@@ -347,8 +366,8 @@ export default function ApplicantStatusPage() {
                     {/* Date + location chips */}
                     {(eventDateLabel || location) && (
                         <div className="aps-rise" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 16, animationDelay: '0.2s' }}>
-                            {eventDateLabel && <span style={heroChip}>📅 {eventDateLabel}</span>}
-                            {location && <span style={heroChip}>📍 {location}</span>}
+                            {eventDateLabel && <span style={heroChip}><CalendarDaysIcon aria-hidden style={heroChipIcon} />{eventDateLabel}</span>}
+                            {location && <span style={heroChip}><MapPinIcon aria-hidden style={heroChipIcon} />{location}</span>}
                         </div>
                     )}
 
@@ -542,6 +561,9 @@ const heroChip: React.CSSProperties = {
     background: 'rgba(15,23,42,0.45)', border: '1px solid rgba(255,255,255,0.22)',
     backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)',
     color: '#fff', fontSize: 'clamp(12px, 3.4vw, 15px)', fontWeight: 600,
+};
+const heroChipIcon: React.CSSProperties = {
+    width: '1.15em', height: '1.15em', flexShrink: 0, color: '#fbbf24', strokeWidth: 2,
 };
 const thStyle: React.CSSProperties = {
     padding: '12px 14px', textAlign: 'center', fontWeight: 700, color: '#434654', fontSize: 13, whiteSpace: 'nowrap',
