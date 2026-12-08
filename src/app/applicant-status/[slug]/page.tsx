@@ -139,6 +139,16 @@ export default function ApplicantStatusPage() {
     }, [rawSlug]);
     const [campaignNames, setCampaignNames] = useState<{ th: string; en: string }>({ th: '', en: '' });
     const [bannerUrl, setBannerUrl] = useState('');
+    const [eventDate, setEventDate] = useState('');
+    const [location, setLocation] = useState('');
+    const eventDateLabel = useMemo(() => {
+        if (!eventDate) return '';
+        const d = new Date(eventDate);
+        if (isNaN(d.getTime())) return '';
+        return d.toLocaleDateString(lang === 'en' ? 'en-GB' : 'th-TH', {
+            day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Bangkok',
+        });
+    }, [eventDate, lang]);
     const campaignName = lang === 'en' ? (campaignNames.en || campaignNames.th) : (campaignNames.th || campaignNames.en);
     const [query, setQuery] = useState('');
     const [results, setResults] = useState<Applicant[]>([]);
@@ -157,6 +167,8 @@ export default function ApplicantStatusPage() {
                         th: data?.nameTh || data?.name || '',
                         en: data?.nameEn || data?.name || '',
                     });
+                    setEventDate(data?.eventDate || '');
+                    setLocation(data?.location || '');
                     // The banner (pictureUrl) is stripped from the campaign payload
                     // because it's a large base64 string — fetch it on its own.
                     if (data?._id) {
@@ -233,7 +245,7 @@ export default function ApplicantStatusPage() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
                     <div style={{ width: 40, height: 40, flexShrink: 0, borderRadius: 12, background: 'rgba(0,63,177,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22 }}>🏃</div>
                     <h1 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: COLORS.primary, letterSpacing: '-0.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {campaignName || L.title}
+                        {L.title}
                     </h1>
                 </div>
                 <div role="group" aria-label="Language" style={{ display: 'flex', flexShrink: 0, border: `1px solid ${COLORS.border}`, borderRadius: 999, padding: 3, background: COLORS.surface }}>
@@ -256,46 +268,94 @@ export default function ApplicantStatusPage() {
                 </div>
             </header>
 
-            {/* Hero — with a banner, the banner fills the whole hero edge to edge
-                (object-fit: cover) under a grey wash, so the white text stays readable
-                while the event artwork is still clearly visible. */}
+            {/* Hero — the event artwork fills the hero edge to edge (object-fit: cover)
+                under a dark wash; without artwork a deep blue gradient with a mountain
+                silhouette stands in. The event name is the headline either way. */}
             <style>{`
                 @keyframes apsFadeIn { from { opacity: 0; } to { opacity: 1; } }
-                .aps-hero-title { font-size: clamp(22px, 6vw, 34px); }
+                @keyframes apsZoom { from { transform: scale(1.08); } to { transform: scale(1); } }
+                @keyframes apsRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+                .aps-hero { min-height: clamp(300px, 52vw, 520px); }
+                .aps-hero-name { font-size: clamp(30px, 8.2vw, 64px); }
                 .aps-hero-hint { font-size: clamp(13px, 3.6vw, 16px); }
-                .aps-hero-banner { min-height: clamp(230px, 48vw, 460px); }
+                .aps-rise { animation: apsRise 0.6s cubic-bezier(.2,.7,.2,1) both; }
             `}</style>
             <div
-                className={bannerUrl ? 'aps-hero-banner' : undefined}
+                className="aps-hero"
                 style={{
                     position: 'relative', overflow: 'hidden',
-                    background: bannerUrl ? '#334155' : `linear-gradient(135deg, ${COLORS.primary}, ${COLORS.primaryDark})`,
-                    padding: bannerUrl ? '24px 16px 56px' : '40px 20px 56px',
+                    background: bannerUrl
+                        ? '#0f172a'
+                        : 'radial-gradient(ellipse 70% 60% at 85% 10%, rgba(56,189,248,0.35) 0%, rgba(56,189,248,0) 60%), radial-gradient(ellipse 60% 55% at 10% 90%, rgba(245,158,11,0.22) 0%, rgba(245,158,11,0) 60%), linear-gradient(140deg, #0b1b44 0%, #0b3aa8 55%, #1a56db 100%)',
+                    padding: '40px 20px 72px',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}
             >
-                {bannerUrl && (
+                {bannerUrl ? (
                     <>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={bannerUrl} alt={campaignName || L.title} style={{
                             position: 'absolute', inset: 0, width: '100%', height: '100%',
                             objectFit: 'cover', objectPosition: 'center',
-                            filter: 'saturate(0.85)',
-                            animation: 'apsFadeIn 0.4s ease-out',
+                            animation: 'apsFadeIn 0.5s ease-out, apsZoom 6s ease-out',
                         }} />
                         <div aria-hidden style={{
                             position: 'absolute', inset: 0,
-                            // Soft dark patch right behind the text + an overall grey wash, so
-                            // busy artwork (big logos, lettering) never fights the heading.
-                            background: 'radial-gradient(ellipse 60% 45% at 50% 50%, rgba(15,23,42,0.55) 0%, rgba(15,23,42,0) 100%), linear-gradient(180deg, rgba(30,41,59,0.30) 0%, rgba(30,41,59,0.45) 50%, rgba(15,23,42,0.70) 100%)',
+                            // Dark patch behind the heading + darker toward the bottom where
+                            // the search box sits, so any artwork stays readable.
+                            background: 'radial-gradient(ellipse 70% 55% at 50% 50%, rgba(2,6,23,0.55) 0%, rgba(2,6,23,0) 100%), linear-gradient(180deg, rgba(2,6,23,0.25) 0%, rgba(2,6,23,0.45) 55%, rgba(2,6,23,0.85) 100%)',
                         }} />
                     </>
+                ) : (
+                    <svg aria-hidden viewBox="0 0 1440 220" preserveAspectRatio="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, width: '100%', height: '45%' }}>
+                        <path d="M0 160 L140 90 L260 140 L420 40 L560 130 L700 70 L860 150 L1000 60 L1160 140 L1300 80 L1440 130 L1440 220 L0 220 Z" fill="rgba(255,255,255,0.06)" />
+                        <path d="M0 190 L180 130 L330 175 L500 105 L680 180 L840 120 L1010 185 L1190 115 L1340 170 L1440 140 L1440 220 L0 220 Z" fill="rgba(255,255,255,0.08)" />
+                    </svg>
                 )}
-                <div style={{ position: 'relative', maxWidth: 720, width: '100%', margin: '0 auto', textAlign: 'center' }}>
-                    <h2 className="aps-hero-title" style={{ margin: 0, color: '#fff', fontWeight: 800, lineHeight: 1.2, letterSpacing: '-0.02em', textShadow: bannerUrl ? '0 2px 14px rgba(0,0,0,0.55)' : undefined }}>
+
+                <div style={{ position: 'relative', maxWidth: 860, width: '100%', margin: '0 auto', textAlign: 'center' }}>
+                    {/* Eyebrow — what this page is */}
+                    <div className="aps-rise" style={{
+                        display: 'inline-flex', alignItems: 'center', gap: 8,
+                        padding: '6px 14px', borderRadius: 999,
+                        background: 'rgba(255,255,255,0.14)', border: '1px solid rgba(255,255,255,0.28)',
+                        backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)',
+                        color: '#fff', fontSize: 'clamp(12px, 3.2vw, 14px)', fontWeight: 700, letterSpacing: '0.02em',
+                    }}>
+                        <span style={{ width: 8, height: 8, borderRadius: 999, background: '#fbbf24', boxShadow: '0 0 0 4px rgba(251,191,36,0.25)' }} />
                         {L.title}
-                    </h2>
-                    <p className="aps-hero-hint" style={{ margin: '8px 0 0', color: 'rgba(255,255,255,0.95)', lineHeight: 1.5, fontWeight: bannerUrl ? 500 : undefined, textShadow: bannerUrl ? '0 1px 10px rgba(0,0,0,0.6)' : undefined }}>
+                    </div>
+
+                    {/* Event name — the headline */}
+                    {campaignName && (
+                        <h2 className="aps-hero-name aps-rise" style={{
+                            margin: '16px 0 0', color: '#fff', fontWeight: 900, lineHeight: 1.08,
+                            letterSpacing: '-0.025em', textTransform: 'uppercase', wordBreak: 'break-word',
+                            textShadow: '0 4px 24px rgba(0,0,0,0.55), 0 1px 2px rgba(0,0,0,0.4)',
+                            animationDelay: '0.08s',
+                        }}>
+                            {campaignName}
+                        </h2>
+                    )}
+                    <div aria-hidden className="aps-rise" style={{
+                        width: 72, height: 5, borderRadius: 999, margin: '16px auto 0',
+                        background: 'linear-gradient(90deg, #fbbf24, #f97316)',
+                        boxShadow: '0 2px 12px rgba(249,115,22,0.6)',
+                        animationDelay: '0.14s',
+                    }} />
+
+                    {/* Date + location chips */}
+                    {(eventDateLabel || location) && (
+                        <div className="aps-rise" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 16, animationDelay: '0.2s' }}>
+                            {eventDateLabel && <span style={heroChip}>📅 {eventDateLabel}</span>}
+                            {location && <span style={heroChip}>📍 {location}</span>}
+                        </div>
+                    )}
+
+                    <p className="aps-hero-hint aps-rise" style={{
+                        margin: '14px 0 0', color: 'rgba(255,255,255,0.92)', lineHeight: 1.5, fontWeight: 500,
+                        textShadow: '0 1px 10px rgba(0,0,0,0.6)', animationDelay: '0.26s',
+                    }}>
                         {L.hint}
                     </p>
                 </div>
@@ -476,6 +536,13 @@ export default function ApplicantStatusPage() {
     );
 }
 
+const heroChip: React.CSSProperties = {
+    display: 'inline-flex', alignItems: 'center', gap: 6,
+    padding: '7px 14px', borderRadius: 999,
+    background: 'rgba(15,23,42,0.45)', border: '1px solid rgba(255,255,255,0.22)',
+    backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)',
+    color: '#fff', fontSize: 'clamp(12px, 3.4vw, 15px)', fontWeight: 600,
+};
 const thStyle: React.CSSProperties = {
     padding: '12px 14px', textAlign: 'center', fontWeight: 700, color: '#434654', fontSize: 13, whiteSpace: 'nowrap',
 };
