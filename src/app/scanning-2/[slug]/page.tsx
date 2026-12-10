@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef, useCallback, useLayoutEffect } from 'react';
 import { stripHiddenAgeGroup } from '@/lib/age-group-award-toggle';
+import { teamNameOf } from '@/lib/team-name';
 import { useParams } from 'next/navigation';
 
 function fitNameToWidth(el: HTMLElement | null, baseRem: number, minRem = 1.0) {
@@ -176,6 +177,7 @@ export default function Scanning2BySlugPage() {
     const ageGroupLabel = r?.ageGroup || '-';
     // Start wave — RaceTiger's WaveName is stored on the runner as `box`.
     const waveLabel = (r?.box || r?.wave || '').trim();
+    const teamLabel = teamNameOf(r);
     const flag = toFlag(r?.nationality);
     const hasMedical = !!(r?.medical && r.medical.trim() !== '' && r.medical !== 'ไม่มี');
 
@@ -361,6 +363,11 @@ export default function Scanning2BySlugPage() {
                 .s2-info-item.hl .s2-info-value { color: #16a34a; font-size: clamp(1.45rem, min(3vw, 5.2vh), 4.6rem); }
                 .s2-info-bar.has-wave { grid-template-columns: repeat(3, 1fr); }
                 .s2-info-item.wave .s2-info-label, .s2-info-item.wave .s2-info-value { color: #1d4ed8; }
+                /* Team — gets a double-width column so long club names fit */
+                .s2-info-bar.has-team { grid-template-columns: 1fr 1fr 2fr; }
+                .s2-info-bar.has-wave.has-team { grid-template-columns: 1fr 1fr 1fr 2fr; }
+                .s2-info-item.team .s2-info-label, .s2-info-item.team .s2-info-value { color: #7c3aed; }
+                .s2-info-item.team .s2-info-value { font-size: clamp(1.1rem, min(2.4vw, 4.2vh), 3.6rem); line-height: 1.1; }
 
                 /* Seal */
                 .s2-seal {
@@ -434,6 +441,9 @@ export default function Scanning2BySlugPage() {
                 .s2-portrait .s2-info-item.hl .s2-info-value { font-size: clamp(1.35rem, min(5.5vw, 4.2vh), 4rem); }
                 .s2-portrait .s2-info-bar.has-wave { grid-template-columns: repeat(2, 1fr); }
                 .s2-portrait .s2-info-item.wave { grid-column: 1 / -1; }
+                .s2-portrait .s2-info-bar.has-team, .s2-portrait .s2-info-bar.has-wave.has-team { grid-template-columns: repeat(2, 1fr); }
+                .s2-portrait .s2-info-item.team { grid-column: 1 / -1; }
+                .s2-portrait .s2-info-item.team .s2-info-value { font-size: clamp(1.1rem, min(4.6vw, 3.4vh), 3.2rem); }
                 .s2-portrait .s2-medical { align-self: stretch; }
 
                 @media (max-width: 900px), (max-height: 620px) {
@@ -581,7 +591,7 @@ export default function Scanning2BySlugPage() {
 
                         {/* Bottom */}
                         <div className="s2-bottom">
-                            <div className={`s2-info-bar${waveLabel ? ' has-wave' : ''}`}>
+                            <div className={`s2-info-bar${waveLabel ? ' has-wave' : ''}${teamLabel ? ' has-team' : ''}`}>
                                 <div className="s2-info-item">
                                     <p className="s2-info-label">Gender</p>
                                     <p className="s2-info-value">{genderLabel}</p>
@@ -594,6 +604,12 @@ export default function Scanning2BySlugPage() {
                                     <div className="s2-info-item wave">
                                         <p className="s2-info-label">Wave</p>
                                         <p className="s2-info-value">{waveLabel}</p>
+                                    </div>
+                                )}
+                                {teamLabel && (
+                                    <div className="s2-info-item team">
+                                        <p className="s2-info-label">Team</p>
+                                        <p className="s2-info-value" title={teamLabel}>{teamLabel}</p>
                                     </div>
                                 )}
                             </div>

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
 import { authHeaders } from '@/lib/authHeaders';
+import { teamNameOf } from '@/lib/team-name';
 
 export interface CheckedInRunner {
     _id: string;
@@ -16,12 +17,13 @@ export interface CheckedInRunner {
     ageGroup?: string;
     category?: string;
     team?: string;
+    teamName?: string;
     checkInTime?: string;
     lastCheckInTime?: string;
     checkInCount?: number;
 }
 
-type SortKey = 'bib' | 'name' | 'gender' | 'age' | 'ageGroup' | 'category' | 'checkInTime';
+type SortKey = 'bib' | 'name' | 'gender' | 'age' | 'ageGroup' | 'category' | 'team' | 'checkInTime';
 
 const COLUMNS: { key: SortKey; label: string; width?: number; align?: 'left' | 'center' }[] = [
     { key: 'bib', label: 'BIB', width: 90 },
@@ -30,6 +32,7 @@ const COLUMNS: { key: SortKey; label: string; width?: number; align?: 'left' | '
     { key: 'age', label: 'อายุ', width: 60, align: 'center' },
     { key: 'ageGroup', label: 'กลุ่มอายุ', width: 110, align: 'center' },
     { key: 'category', label: 'ประเภท', width: 100, align: 'center' },
+    { key: 'team', label: 'ทีม', width: 160 },
     { key: 'checkInTime', label: 'เวลาเช็คบิบ', width: 150, align: 'center' },
 ];
 
@@ -73,6 +76,7 @@ function sortValue(r: CheckedInRunner, key: SortKey): string | number {
         case 'age': return typeof r.age === 'number' ? r.age : -1;
         case 'ageGroup': return r.ageGroup || '';
         case 'category': return r.category || '';
+        case 'team': return teamNameOf(r).toLowerCase();
         case 'checkInTime': return r.checkInTime ? new Date(r.checkInTime).getTime() : 0;
     }
 }
@@ -152,7 +156,7 @@ export default function CheckedInPanel({ campaignId }: { campaignId: string }) {
         const q = query.trim().toLowerCase();
         const filtered = q
             ? inCategory.filter(r =>
-                `${r.bib || ''} ${displayName(r)} ${secondaryName(r)} ${r.category || ''} ${r.ageGroup || ''} ${r.team || ''}`
+                `${r.bib || ''} ${displayName(r)} ${secondaryName(r)} ${r.category || ''} ${r.ageGroup || ''} ${teamNameOf(r)}`
                     .toLowerCase().includes(q))
             : inCategory;
         const dir = sortDir === 'asc' ? 1 : -1;
@@ -169,7 +173,7 @@ export default function CheckedInPanel({ campaignId }: { campaignId: string }) {
         const header = ['BIB', 'ชื่อ-นามสกุล', 'ชื่อ (อังกฤษ)', 'เพศ', 'อายุ', 'กลุ่มอายุ', 'ประเภท', 'ทีม', 'เวลาเช็คบิบ', 'สแกนล่าสุด', 'จำนวนครั้ง'];
         const body = visible.map(r => [
             r.bib || '', displayName(r), secondaryName(r), genderLabel(r.gender),
-            r.age ?? '', r.ageGroup || '', r.category || '', r.team || '',
+            r.age ?? '', r.ageGroup || '', r.category || '', teamNameOf(r),
             formatTime(r.checkInTime), formatTime(r.lastCheckInTime || r.checkInTime), r.checkInCount ?? 1,
         ]);
         const ws = XLSX.utils.aoa_to_sheet([header, ...body]);
@@ -344,6 +348,7 @@ export default function CheckedInPanel({ campaignId }: { campaignId: string }) {
                                                 <td style={{ padding: '11px 10px', borderBottom: '1px solid #f1f5f9', textAlign: 'center', color: '#475569' }}>{r.age ?? '-'}</td>
                                                 <td style={{ padding: '11px 10px', borderBottom: '1px solid #f1f5f9', textAlign: 'center', color: '#475569' }}>{r.ageGroup || '-'}</td>
                                                 <td style={{ padding: '11px 10px', borderBottom: '1px solid #f1f5f9', textAlign: 'center', fontWeight: 700, color: '#9d4300' }}>{r.category || '-'}</td>
+                                                <td style={{ padding: '11px 10px', borderBottom: '1px solid #f1f5f9', color: '#334155' }}>{teamNameOf(r) || '-'}</td>
                                                 <td style={{ padding: '11px 10px', borderBottom: '1px solid #f1f5f9', textAlign: 'center', color: '#475569', whiteSpace: 'nowrap' }}>
                                                     {formatTime(r.checkInTime)}
                                                     {(r.checkInCount || 0) > 1 && (

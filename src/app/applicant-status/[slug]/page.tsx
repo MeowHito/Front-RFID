@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback, useMemo } from 'react';
+import { teamNameOf } from '@/lib/team-name';
 import { useParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -48,6 +49,7 @@ const TEXT = {
         gender: 'เพศ',
         ageGroup: 'กลุ่มอายุ',
         shirt: 'ขนาดเสื้อ',
+        team: 'ชื่อทีม',
         years: 'ปี',
         male: 'ชาย',
         female: 'หญิง',
@@ -69,6 +71,7 @@ const TEXT = {
         gender: 'Gender',
         ageGroup: 'Age Group',
         shirt: 'Shirt Size',
+        team: 'Team',
         years: 'yrs',
         male: 'Male',
         female: 'Female',
@@ -235,6 +238,9 @@ export default function ApplicantStatusPage() {
         () => results.some(r => (r.wave || '').trim() !== ''),
         [results],
     );
+
+    // Team — only when some result has one ("N/A"/"ไม่มี" fillers count as none).
+    const hasTeam = useMemo(() => results.some(r => teamNameOf(r) !== ''), [results]);
 
     return (
         <div style={{ minHeight: '100vh', background: COLORS.surface, fontFamily: "'Inter','Hanken Grotesk',sans-serif" }}>
@@ -459,6 +465,7 @@ export default function ApplicantStatusPage() {
                                         <th style={{ ...thStyle, textAlign: 'left' }}>{L.name}</th>
                                         {hasCategory && <th style={thStyle}>{L.category}</th>}
                                         {hasWave && <th style={thStyle}>Wave</th>}
+                                        {hasTeam && <th style={thStyle}>{L.team}</th>}
                                         <th style={thStyle}>{L.age}</th>
                                         <th style={thStyle}>{L.gender}</th>
                                         <th style={thStyle}>{L.ageGroup}</th>
@@ -476,10 +483,10 @@ export default function ApplicantStatusPage() {
                                             <td style={{ ...tdStyle, textAlign: 'left', fontWeight: 600, color: COLORS.text }}>
                                                 {nm.th}
                                                 {nm.en ? <span style={{ display: 'block', fontSize: 13, color: COLORS.textMuted, fontWeight: 500 }}>{nm.en}</span> : null}
-                                                {r.team ? <span style={{ display: 'block', fontSize: 12, color: COLORS.label, fontWeight: 400 }}>{r.team}</span> : null}
                                             </td>
                                             {hasCategory && <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 600 }}>{r.category || '-'}</td>}
                                             {hasWave && <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 600 }}>{r.wave || '-'}</td>}
+                                            {hasTeam && <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 600 }}>{teamNameOf(r) || '-'}</td>}
                                             <td style={{ ...tdStyle, textAlign: 'center' }}>{r.age != null && r.age > 0 ? `${r.age} ${L.years}` : '-'}</td>
                                             <td style={{ ...tdStyle, textAlign: 'center' }}>
                                                 <span style={{
@@ -516,6 +523,7 @@ export default function ApplicantStatusPage() {
                                     },
                                     ...(hasCategory ? [{ label: L.category, value: r.category || '-' }] : []),
                                     ...(hasWave ? [{ label: 'Wave', value: r.wave || '-' }] : []),
+                                    ...(hasTeam ? [{ label: L.team, value: teamNameOf(r) || '-' }] : []),
                                     { label: L.age, value: r.age != null && r.age > 0 ? `${r.age} ${L.years}` : '-' },
                                     { label: L.ageGroup, value: ageGroupLabel(r.ageGroup, lang) },
                                     { label: L.shirt, value: r.shirtSize || '-' },
@@ -527,7 +535,6 @@ export default function ApplicantStatusPage() {
                                         <div style={{ background: 'rgba(0,63,177,0.06)', padding: 'clamp(10px,3vw,14px) 14px', borderBottom: `1px solid ${COLORS.border}` }}>
                                             <div style={{ fontWeight: 800, fontSize: 'clamp(15px,4.4vw,18px)', color: COLORS.text, lineHeight: 1.3, wordBreak: 'break-word' }}>{nameTh}</div>
                                             {nameEn ? <div style={{ fontWeight: 600, fontSize: 'clamp(13px,3.8vw,15px)', color: COLORS.textMuted, lineHeight: 1.3, marginTop: 2, wordBreak: 'break-word' }}>{nameEn}</div> : null}
-                                            {r.team ? <div style={{ fontSize: 'clamp(12px,3.4vw,13px)', color: COLORS.label, marginTop: 2 }}>{r.team}</div> : null}
                                         </div>
                                         {/* Field rows */}
                                         <table style={{ width: '100%', borderCollapse: 'collapse' }}>

@@ -13,6 +13,7 @@
 
 import React, { useLayoutEffect, useRef } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
+import { teamNameOf } from './team-name';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -63,6 +64,11 @@ export interface BibCheck2Element {
     autoFit?: boolean;
     /** Hide the whole element when the resolved value is empty (e.g. Medical). */
     hideIfEmpty?: boolean;
+    /**
+     * Hide this element when ANOTHER field is empty — e.g. the static "Team" heading
+     * disappears for runners without a team. Works on every element type.
+     */
+    hideIfFieldEmpty?: BibField | '';
     /** Image elements */
     imageData?: string;
     objectFit?: 'cover' | 'contain' | 'fill';
@@ -147,7 +153,7 @@ export const BIB_FIELD_PALETTE: { field: BibField; label: string; sample: string
     { field: 'age', label: 'อายุ', sample: '34' },
     { field: 'nationality', label: 'สัญชาติ', sample: 'THA' },
     { field: 'flag', label: 'ธงชาติ', sample: '🇹🇭' },
-    { field: 'team', label: 'ทีม', sample: 'Action Running Club' },
+    { field: 'team', label: 'ชื่อทีม (Team)', sample: 'Action Running Club' },
     { field: 'shirtSize', label: 'ไซส์เสื้อ', sample: 'XL' },
     { field: 'wave', label: 'Wave', sample: 'A · 05:00' },
     { field: 'chipCode', label: 'Chip Code', sample: 'CHIP-88213' },
@@ -231,7 +237,7 @@ export function resolveBibField(
         case 'age': return runner.age != null ? String(runner.age) : '';
         case 'nationality': return runner.nationality || '';
         case 'flag': return toFlagEmoji(runner.nationality);
-        case 'team': return runner.team || runner.teamName || '';
+        case 'team': return teamNameOf(runner);
         case 'shirtSize': return runner.shirtSize || '';
         case 'wave': return runner.box || runner.wave || '';
         case 'chipCode': return runner.chipCode || '';
@@ -278,9 +284,24 @@ export function makeTextElement(field: BibField, staticText: string, canvas: Bib
         fontSize: Math.max(24, Math.round(canvas.canvasWidth / 34)),
         align: 'center',
         autoFit: true,
-        hideIfEmpty: field === 'medical',
+        hideIfEmpty: field === 'medical' || field === 'team',
         zIndex: 10,
     });
+}
+
+/**
+ * "Team" heading + team name, stacked, both hidden for runners without a team.
+ * One click in the designer instead of building the pair by hand.
+ */
+export function makeTeamBlock(canvas: BibCheck2Canvas): BibCheck2Element[] {
+    const width = Math.min(800, canvas.canvasWidth - 120);
+    const x = Math.round((canvas.canvasWidth - width) / 2);
+    const y = Math.round(canvas.canvasHeight / 2 - 70);
+    const valueSize = Math.max(28, Math.round(canvas.canvasWidth / 34));
+    return [
+        el({ type: 'text', field: 'static', staticText: 'Team', x, y, width, height: 44, fontSize: 26, fontWeight: '600', color: '#7c3aed', align: 'center', letterSpacing: 4, uppercase: true, hideIfFieldEmpty: 'team', zIndex: 10 }),
+        el({ type: 'text', field: 'team', x, y: y + 46, width, height: Math.round(valueSize * 1.5), fontSize: valueSize, fontWeight: '800', color: '#7c3aed', align: 'center', autoFit: true, hideIfEmpty: true, zIndex: 10 }),
+    ];
 }
 
 export function makeShapeElement(canvas: BibCheck2Canvas): BibCheck2Element {
@@ -355,10 +376,12 @@ function defaultLandscape(): BibCheck2Canvas {
             el({ type: 'text', field: 'medical', prefix: '⚕  ', x: 780, y: 742, width: 1040, height: 84, fontSize: 32, fontWeight: '600', color: '#dc2626', backgroundColor: '#fef2f2', borderRadius: 6, borderWidth: 2, borderColor: '#fca5a5', padding: 18, autoFit: true, hideIfEmpty: true, zIndex: 12 }),
 
             el({ type: 'shape', field: 'static', x: 80, y: 886, width: 1760, height: 2, backgroundColor: '#cbd5e1', zIndex: 1 }),
-            el({ type: 'text', field: 'static', staticText: 'Gender', x: 100, y: 908, width: 500, height: 44, fontSize: 26, fontWeight: '600', color: '#94a3b8', letterSpacing: 4, uppercase: true, zIndex: 10 }),
-            el({ type: 'text', field: 'gender', x: 100, y: 954, width: 500, height: 92, fontSize: 62, fontWeight: '800', autoFit: true, zIndex: 10 }),
-            el({ type: 'text', field: 'static', staticText: 'Age Group', x: 1020, y: 908, width: 500, height: 44, fontSize: 26, fontWeight: '600', color: '#16a34a', letterSpacing: 4, uppercase: true, zIndex: 10 }),
-            el({ type: 'text', field: 'ageGroup', x: 1020, y: 954, width: 500, height: 92, fontSize: 62, fontWeight: '800', color: '#16a34a', autoFit: true, zIndex: 10 }),
+            el({ type: 'text', field: 'static', staticText: 'Gender', x: 100, y: 908, width: 400, height: 44, fontSize: 26, fontWeight: '600', color: '#94a3b8', letterSpacing: 4, uppercase: true, zIndex: 10 }),
+            el({ type: 'text', field: 'gender', x: 100, y: 954, width: 400, height: 92, fontSize: 62, fontWeight: '800', autoFit: true, zIndex: 10 }),
+            el({ type: 'text', field: 'static', staticText: 'Age Group', x: 540, y: 908, width: 440, height: 44, fontSize: 26, fontWeight: '600', color: '#16a34a', letterSpacing: 4, uppercase: true, zIndex: 10 }),
+            el({ type: 'text', field: 'ageGroup', x: 540, y: 954, width: 440, height: 92, fontSize: 62, fontWeight: '800', color: '#16a34a', autoFit: true, zIndex: 10 }),
+            el({ type: 'text', field: 'static', staticText: 'Team', x: 1020, y: 908, width: 800, height: 44, fontSize: 26, fontWeight: '600', color: '#7c3aed', letterSpacing: 4, uppercase: true, hideIfFieldEmpty: 'team', zIndex: 10 }),
+            el({ type: 'text', field: 'team', x: 1020, y: 954, width: 800, height: 92, fontSize: 56, fontWeight: '800', color: '#7c3aed', autoFit: true, hideIfEmpty: true, zIndex: 10 }),
         ],
     };
 }
@@ -391,6 +414,8 @@ function defaultPortrait(): BibCheck2Canvas {
             el({ type: 'text', field: 'gender', x: 60, y: 1674, width: 460, height: 96, fontSize: 60, fontWeight: '800', align: 'center', autoFit: true, zIndex: 10 }),
             el({ type: 'text', field: 'static', staticText: 'Age Group', x: 560, y: 1628, width: 460, height: 44, fontSize: 26, fontWeight: '600', color: '#16a34a', align: 'center', letterSpacing: 4, uppercase: true, zIndex: 10 }),
             el({ type: 'text', field: 'ageGroup', x: 560, y: 1674, width: 460, height: 96, fontSize: 60, fontWeight: '800', color: '#16a34a', align: 'center', autoFit: true, zIndex: 10 }),
+            el({ type: 'text', field: 'static', staticText: 'Team', x: 60, y: 1784, width: 960, height: 40, fontSize: 24, fontWeight: '600', color: '#7c3aed', align: 'center', letterSpacing: 4, uppercase: true, hideIfFieldEmpty: 'team', zIndex: 10 }),
+            el({ type: 'text', field: 'team', x: 60, y: 1824, width: 960, height: 76, fontSize: 52, fontWeight: '800', color: '#7c3aed', align: 'center', autoFit: true, hideIfEmpty: true, zIndex: 10 }),
         ],
     };
 }
@@ -555,6 +580,12 @@ export function elementText(el: BibCheck2Element, ctx: RenderContext): string {
 /** Should this element be skipped entirely for the current data? */
 export function isElementHidden(el: BibCheck2Element, ctx: RenderContext): boolean {
     if (el.type === 'qr' && el.hideWhenPhoto && ctx.photoUploaded) return true;
+    if (el.hideIfFieldEmpty && el.hideIfFieldEmpty !== 'static') {
+        const other = ctx.editor
+            ? (BIB_MOCK[el.hideIfFieldEmpty] ?? '')
+            : resolveBibField(el.hideIfFieldEmpty, '', ctx.runner, ctx.campaign);
+        if (!other.trim()) return true;
+    }
     if (el.type !== 'text') return false;
     if (!el.hideIfEmpty) return false;
     const raw = ctx.editor && el.field !== 'static'

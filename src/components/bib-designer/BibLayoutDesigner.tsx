@@ -10,7 +10,7 @@ import {
     BIB_FIELD_PALETTE, BIB_FONTS, BIB_FONT_HREF,
     ElementContent, elementBoxStyle, isElementHidden,
     normalizeLayout,
-    makeTextElement, makeShapeElement, makePhotoElement, makeQrElement, makeImageElement,
+    makeTextElement, makeTeamBlock, makeShapeElement, makePhotoElement, makeQrElement, makeImageElement,
     type BibCheck2Layout, type BibCheck2Canvas, type BibCheck2Element,
     type BibField, type Orientation, type RenderContext,
 } from '@/lib/bibcheck2';
@@ -287,6 +287,15 @@ export default function BibLayoutDesigner({ config }: { config: BibDesignerConfi
         const created = make(layoutRef.current[orientationRef.current]);
         updateCanvas(c => ({ ...c, elements: [...c.elements, created] }));
         setSelectedId(created.id);
+    }, [snapshot, updateCanvas]);
+
+    /** Add several elements as ONE undo step (e.g. the Team heading + name pair). */
+    const pushElements = useCallback((make: (c: BibCheck2Canvas) => BibCheck2Element[]) => {
+        snapshot();
+        const created = make(layoutRef.current[orientationRef.current]);
+        if (!created.length) return;
+        updateCanvas(c => ({ ...c, elements: [...c.elements, ...created] }));
+        setSelectedId(created[created.length - 1].id);
     }, [snapshot, updateCanvas]);
 
     const updateElement = useCallback((id: string, patch: Partial<BibCheck2Element>) => {
@@ -772,6 +781,10 @@ export default function BibLayoutDesigner({ config }: { config: BibDesignerConfi
                                 Ctrl/Cmd+V วางรูป • Ctrl/Cmd+Z undo • Ctrl/Cmd+D duplicate • ลูกศร = ขยับ 1px (Shift = 10px) • Backspace = ลบ
                             </div>
 
+                            <button type="button" onClick={() => pushElements(makeTeamBlock)} style={{ ...addBtn('#7c3aed'), marginBottom: 10 }}>
+                                👥 ชื่อทีม (หัวข้อ + ชื่อทีม)
+                            </button>
+
                             <div style={{ fontSize: 10, fontWeight: 800, color: '#94a3b8', letterSpacing: 1, marginBottom: 6 }}>ข้อมูลนักวิ่ง</div>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                                 {BIB_FIELD_PALETTE.map(p => (
@@ -1156,6 +1169,13 @@ function PropertiesPanel({ el, update, onDelete, onDuplicate, onMoveLayer, onAli
                     <Check label="ซ่อนเมื่อไม่มีข้อมูล" checked={!!el.hideIfEmpty} onChange={v => update({ hideIfEmpty: v })} />
                 </>
             )}
+
+            <Row label="ซ่อนถ้าว่าง">
+                <select value={el.hideIfFieldEmpty || ''} onChange={e => update({ hideIfFieldEmpty: e.target.value as BibField | '' })} style={inputStyle()}>
+                    <option value="">— แสดงเสมอ —</option>
+                    {BIB_FIELD_PALETTE.filter(p => p.field !== 'static').map(p => <option key={p.field} value={p.field}>{p.label}</option>)}
+                </select>
+            </Row>
 
             <div style={divider} />
 

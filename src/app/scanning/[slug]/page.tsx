@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef, useCallback, useLayoutEffect } from 'react';
 import { stripHiddenAgeGroup } from '@/lib/age-group-award-toggle';
+import { teamNameOf } from '@/lib/team-name';
 import { useParams } from 'next/navigation';
 import { QRCodeSVG } from 'qrcode.react';
 
@@ -232,6 +233,7 @@ export default function ScanningBySlugPage() {
     const ageGroupLabel = r?.ageGroup || '-';
     // Start wave — RaceTiger's WaveName is stored on the runner as `box`.
     const waveLabel = (r?.box || r?.wave || '').trim();
+    const teamLabel = teamNameOf(r);
     const flag = toFlag(r?.nationality);
     const hasMedical = !!(r?.medical && r.medical.trim() !== '' && r.medical !== 'ไม่มี');
 
@@ -285,6 +287,11 @@ export default function ScanningBySlugPage() {
                 .ce-info-item.highlight .ce-info-value { color: #16a34a; font-size: clamp(1.55rem, min(3.2vw, 5.5vh), 4.8rem); }
                 .ce-info-bar.has-wave { grid-template-columns: repeat(3, 1fr); }
                 .ce-info-item.wave .ce-info-label, .ce-info-item.wave .ce-info-value { color: #1d4ed8; }
+                /* Team — gets a double-width column so long club names fit */
+                .ce-info-bar.has-team { grid-template-columns: 1fr 1fr 2fr; }
+                .ce-info-bar.has-wave.has-team { grid-template-columns: 1fr 1fr 1fr 2fr; }
+                .ce-info-item.team .ce-info-label, .ce-info-item.team .ce-info-value { color: #7c3aed; }
+                .ce-info-item.team .ce-info-value { font-size: clamp(1.1rem, min(2.4vw, 4.2vh), 3.6rem); line-height: 1.1; }
                 .ce-seal { position: absolute; bottom: clamp(8px, 2vh, 34px); right: clamp(12px, 2.5vw, 56px); font-size: clamp(0.42rem, 0.9vw, 1.1rem); color: #cbd5e1; font-weight: 700; letter-spacing: clamp(2px, 0.35vw, 4px); text-transform: uppercase; text-align: right; font-family: 'Prompt', sans-serif; line-height: 1.4; }
                 .ce-seal-mark { color: #94a3b8; }
 
@@ -329,6 +336,9 @@ export default function ScanningBySlugPage() {
                 .ce-portrait .ce-info-item.highlight .ce-info-value { font-size: clamp(1.35rem, min(5.8vw, 4.2vh), 3.8rem); }
                 .ce-portrait .ce-info-bar.has-wave { grid-template-columns: repeat(2, 1fr); }
                 .ce-portrait .ce-info-item.wave { grid-column: 1 / -1; }
+                .ce-portrait .ce-info-bar.has-team, .ce-portrait .ce-info-bar.has-wave.has-team { grid-template-columns: repeat(2, 1fr); }
+                .ce-portrait .ce-info-item.team { grid-column: 1 / -1; }
+                .ce-portrait .ce-info-item.team .ce-info-value { font-size: clamp(1.1rem, min(4.6vw, 3.4vh), 3.2rem); }
                 .ce-portrait .ce-medical { max-width: min(72vw, 520px); align-self: flex-end; padding: clamp(8px, 1.2vh, 14px) clamp(12px, 2vw, 22px); gap: 10px; margin-top: clamp(8px, 1.2vh, 16px); background: #ef4444; border: none; border-radius: 4px; box-shadow: 0 6px 14px rgba(127, 29, 29, 0.22); }
                 .ce-portrait .ce-medical-icon { font-size: clamp(1rem, 2vw, 1.45rem); color: white; }
                 .ce-portrait .ce-medical-label { font-size: clamp(0.56rem, 1.15vw, 0.9rem); color: white; letter-spacing: 1px; }
@@ -342,6 +352,8 @@ export default function ScanningBySlugPage() {
                     .ce-portrait .ce-bottom { padding-top: clamp(6px, 1.4vh, 10px); }
                     .ce-portrait .ce-seal { display: none; }
                 }
+                /* Portrait + Team row: shrink the photo so the extra row doesn't squash the name */
+                .ce-portrait .ce-card.ce-has-team { --ce-profile: clamp(140px, min(50vw, 27vh), 480px); }
             `}</style>
 
             <input ref={hiddenInputRef} value={scanCode}
@@ -420,7 +432,7 @@ export default function ScanningBySlugPage() {
                     fontFamily: "'Prompt', sans-serif",
                     overflow: 'hidden',
                 }}>
-                    <div className="ce-card">
+                    <div className={`ce-card${teamLabel ? ' ce-has-team' : ''}`}>
                         <div className="ce-progress" key={`prog-${animKey}`} />
                         {(() => {
                             const bgSrc = portrait
@@ -493,7 +505,7 @@ export default function ScanningBySlugPage() {
 
                         {/* Bottom */}
                         <div className="ce-bottom">
-                            <div className={`ce-info-bar${waveLabel ? ' has-wave' : ''}`}>
+                            <div className={`ce-info-bar${waveLabel ? ' has-wave' : ''}${teamLabel ? ' has-team' : ''}`}>
                                 <div className="ce-info-item">
                                     <p className="ce-info-label">Gender</p>
                                     <p className="ce-info-value">{genderLabel}</p>
@@ -506,6 +518,12 @@ export default function ScanningBySlugPage() {
                                     <div className="ce-info-item wave">
                                         <p className="ce-info-label">Wave</p>
                                         <p className="ce-info-value">{waveLabel}</p>
+                                    </div>
+                                )}
+                                {teamLabel && (
+                                    <div className="ce-info-item team">
+                                        <p className="ce-info-label">Team</p>
+                                        <p className="ce-info-value" title={teamLabel}>{teamLabel}</p>
                                     </div>
                                 )}
                             </div>
