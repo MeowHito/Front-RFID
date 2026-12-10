@@ -147,6 +147,7 @@ const PREVIEW_COLS: { field: FieldKey; th: string; en: string }[] = [
     { field: 'gender', th: 'เพศ', en: 'Gender' },
     { field: 'ageGroup', th: 'กลุ่มอายุ', en: 'Age Group' },
     { field: 'shirtSize', th: 'ขนาดเสื้อ', en: 'Shirt' },
+    { field: 'team', th: 'ชื่อทีม', en: 'Team' },
     { field: 'challenge', th: 'Challenge', en: 'Challenge' },
     { field: 'birthDate', th: 'วันเกิด', en: 'Birth Date' },
     { field: 'chipCode', th: 'Chip Code', en: 'Chip Code' },
@@ -171,7 +172,7 @@ const EXPORT_COLS: { field: FieldKey; th: string; width: number }[] = [
     { field: 'ageGroup', th: 'กลุ่มอายุ', width: 16 },
     { field: 'shirtSize', th: 'ขนาดเสื้อ', width: 10 },
     { field: 'category', th: 'ประเภท', width: 12 },
-    { field: 'team', th: 'ทีม', width: 16 },
+    { field: 'team', th: 'ชื่อทีม', width: 20 },
     { field: 'challenge', th: 'Challenge', width: 16 },
     { field: 'birthDate', th: 'วันเกิด', width: 14 },
     { field: 'chipCode', th: 'Chip Code', width: 16 },
@@ -690,20 +691,22 @@ export default function ApplicantsImportPage() {
     const existingFrom = existingPageClamped * existingPageSizeNum;
     const pagedExisting = filteredExisting.slice(existingFrom, existingFrom + existingPageSizeNum);
 
-    // Wave only exists for some events — hide the column when no row has one.
+    // Wave and Team only exist for some events — hide each column when no row has one.
     const existingCols = useMemo(() => {
         const hasWave = existingRows.some(r => cellText(r.wave));
-        return PREVIEW_COLS.filter(c => c.field !== 'wave' || hasWave);
+        const hasTeam = existingRows.some(r => cellText(r.team));
+        return PREVIEW_COLS.filter(c => (c.field !== 'wave' || hasWave) && (c.field !== 'team' || hasTeam));
     }, [existingRows]);
     const previewCols = useMemo(() => {
         const hasWave = rows.some(r => cellText(r.wave));
-        return PREVIEW_COLS.filter(c => c.field !== 'wave' || hasWave);
+        const hasTeam = rows.some(r => cellText(r.team));
+        return PREVIEW_COLS.filter(c => (c.field !== 'wave' || hasWave) && (c.field !== 'team' || hasTeam));
     }, [rows]);
 
     const downloadTemplate = () => {
         const ws = XLSX.utils.aoa_to_sheet([
-            ['เลขบัตรประชาชน', 'BIB', 'ชื่อ', 'นามสกุล', 'First Name', 'Last Name', 'เบอร์โทร', 'อายุ', 'เพศ', 'กลุ่มอายุ', 'ขนาดเสื้อ', 'ประเภท', 'วันเกิด', 'Chip Code', 'Print Code', 'กรุ๊ปเลือด', 'Wave', 'สัญชาติ'],
-            ['1234567890123', '001', 'ดีใจ', 'ใจดี', 'Deejai', 'Jaidee', '0812345678', '38', 'ชาย', '35-39 ปี', '2XL', '10K', '1988-05-02', '', 'BZ73532', 'O', 'A', 'THA'],
+            ['เลขบัตรประชาชน', 'BIB', 'ชื่อ', 'นามสกุล', 'First Name', 'Last Name', 'เบอร์โทร', 'อายุ', 'เพศ', 'กลุ่มอายุ', 'ขนาดเสื้อ', 'ประเภท', 'ชื่อทีม', 'วันเกิด', 'Chip Code', 'Print Code', 'กรุ๊ปเลือด', 'Wave', 'สัญชาติ'],
+            ['1234567890123', '001', 'ดีใจ', 'ใจดี', 'Deejai', 'Jaidee', '0812345678', '38', 'ชาย', '35-39 ปี', '2XL', '10K', 'Action Running Club', '1988-05-02', '', 'BZ73532', 'O', 'A', 'THA'],
         ]);
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'Applicants');
